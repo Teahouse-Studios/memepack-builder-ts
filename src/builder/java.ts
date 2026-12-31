@@ -22,7 +22,7 @@ import { normalize } from 'node:path'
  * @public
  */
 export const LEGACY_FILENAME_CONFIG = {
-  'assets/minecraft/lang/zh_meme\\.(.+)': 'assets/minecraft/lang/zh_cn.lang',
+  'assets/minecraft/lang/zh_meme\\.(.+)': 'assets/minecraft/lang/zh_meme.lang',
   'assets/minecraft/lang/zh_cn\\.(.+)': 'assets/minecraft/lang/zh_cn.lang',
   'assets/minecraft/textures/block/(.+)': 'assets/minecraft/textures/blocks/$1',
   'assets/minecraft/textures/item/(.+)': 'assets/minecraft/textures/items/$1',
@@ -32,6 +32,7 @@ export const LEGACY_FILENAME_CONFIG = {
  * @public
  */
 export const LEGACY_FILE_CONTENT_CONFIG = {
+  'assets/minecraft/lang/zh_meme.lang': { requireLegacyMapping: true },
   'assets/minecraft/lang/zh_cn.lang': { requireLegacyMapping: true },
 }
 
@@ -68,10 +69,9 @@ export class JavaPackBuilder extends PackBuilder {
     mcMetaDetail.patch = {}
     mcMetaDetail.patch.nestedKey = {}
     if (mcMetaOptions.compatible) {
-      mcMetaDetail.patch.nestedKey.deletion = new Set('language')
+      mcMetaDetail.patch.nestedKey.deletion = new Set(['language'])
     }
     mcMetaDetail.patch.nestedKey.addition = new Map([['pack.pack_format', mcMetaOptions.format]])
-    this.entries.set('pack.mcmeta', mcMetaDetail)
 
     return mcMetaDetail
   }
@@ -141,20 +141,8 @@ export class JavaPackBuilder extends PackBuilder {
   }
 
   async #addMcMetaEntry(zipFile: ZipFile, mcMetaOptions: TransformOptions) {
-    const mcMetaDetail = this.entries.get('pack.mcmeta')
-    if (!mcMetaDetail) {
-      throw new Error('pack.mcmeta does not exist')
-    }
-    if (!_isJsonEntry(mcMetaDetail)) {
-      throw new Error('pack.mcmeta is not a json file')
-    }
+    const mcMetaDetail = this.#applyMcMetaModification(mcMetaOptions)
     this.entries.delete('pack.mcmeta')
-    mcMetaDetail.patch = {}
-    mcMetaDetail.patch.nestedKey = {}
-    if (mcMetaOptions.compatible) {
-      mcMetaDetail.patch.nestedKey.deletion = new Set('language')
-    }
-    mcMetaDetail.patch.nestedKey.addition = new Map([['pack.pack_format', mcMetaOptions.format]])
 
     const patchedContent = await this.#makePatchedContent(mcMetaDetail)
     const storeContent = JSON.stringify(patchedContent, undefined, 4)
